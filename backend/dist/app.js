@@ -17,6 +17,7 @@ app.use((0, cors_1.default)({
 app.use(express_1.default.json());
 app.use(express_1.default.urlencoded({ extended: true }));
 app.use(express_1.default.static("public"));
+app.use("/uploads", express_1.default.static("uploads")); // Serve uploaded files
 app.use((0, cookie_parser_1.default)());
 // routes declaration
 app.use("/api/v1", citizen_routes_1.default);
@@ -24,5 +25,8 @@ app.use("/api/v1", admin_routes_1.default);
 app.use("/api/v1", issue_routes_1.default);
 app.use("/api", (_req, res) => {
     res.status(404).json({ message: "API route not found" });
+});
+app.get('/', (req, res) => {
+    res.send('Civic Issue Reporter Backend is Running');
 });
 exports.default = app;

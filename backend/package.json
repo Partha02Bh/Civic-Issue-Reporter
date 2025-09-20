@@ -6,6 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node ./dist/index.js",
+    "dev": "tsc -w & nodemon ./dist/index.js",
     "build": "tsc -b"
   },
   "keywords": [],
@@ -36,6 +37,7 @@
     "@types/cookie-parser": "^1.4.9",
     "@types/cors": "^2.8.19",
     "@types/multer": "^2.0.0",
-    "dotenv": "^16.4.5"
+    "dotenv": "^16.4.5",
+    "nodemon": "^3.0.2"
   }
 }

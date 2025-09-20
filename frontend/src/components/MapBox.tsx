@@ -1,78 +1,87 @@
 import React, { useEffect, useRef } from "react";
-import mapboxgl from "mapbox-gl";
-import "mapbox-gl/dist/mapbox-gl.css";
-
-mapboxgl.accessToken = import.meta.env.VITE_MAPBOXGL_ACCESS_TOKEN;
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 interface MapComponentProps {
   onLocationSelect: (lat: number, lng: number, address: string) => void;
 }
 
+// Fix default marker icons in Vite builds
+const defaultIcon = new L.Icon({
+  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  iconRetinaUrl:
+    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  tooltipAnchor: [16, -28],
+  shadowSize: [41, 41],
+});
+
 const MapComponent: React.FC<MapComponentProps> = ({ onLocationSelect }) => {
   const mapContainer = useRef<HTMLDivElement>(null);
-  const markerRef = useRef<mapboxgl.Marker | null>(null);
-  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
 
   useEffect(() => {
     if (!mapContainer.current) return;
 
-    // Initialize map
-    mapRef.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: "mapbox://styles/mapbox/streets-v12",
-      center: [77.757218, 20.932185], // Default: Bangalore (lng, lat)
+    // Initialize Leaflet map (Leaflet uses [lat, lng])
+    const initialLat = 20.932185;
+    const initialLng = 77.757218;
+    mapRef.current = L.map(mapContainer.current, {
+      center: [initialLat, initialLng],
       zoom: 12,
+      zoomControl: true,
     });
 
-    // Change cursor on hover over map
-    mapRef.current.on("mouseenter", () => {
-      mapRef.current!.getCanvas().style.cursor = "crosshair"; // Change cursor on map hover
+    // Add OpenStreetMap tile layer
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+      maxZoom: 19,
+    }).addTo(mapRef.current);
+
+    // Cursor feedback on hover
+    const container = mapRef.current.getContainer();
+    container.style.cursor = "";
+    mapRef.current.on("mouseover", () => {
+      container.style.cursor = "crosshair";
     });
-    mapRef.current.on("mouseleave", () => {
-      mapRef.current!.getCanvas().style.cursor = "";
+    mapRef.current.on("mouseout", () => {
+      container.style.cursor = "";
     });
 
-    mapRef.current.on("click", async (e) => {
-      const { lng, lat } = e.lngLat;
+    // Click handler to place/move draggable marker
+    mapRef.current.on("click", async (e: L.LeafletMouseEvent) => {
+      const lat = e.latlng.lat;
+      const lng = e.latlng.lng;
 
-      // Update or create the marker - make it draggable
       if (markerRef.current) {
-        markerRef.current.setLngLat([lng, lat]);
+        markerRef.current.setLatLng([lat, lng]);
       } else {
-        markerRef.current = new mapboxgl.Marker({ draggable: true })
-          .setLngLat([lng, lat])
-          .addTo(mapRef.current!);
+        markerRef.current = L.marker([lat, lng], {
+          draggable: true,
+          icon: defaultIcon,
+        }).addTo(mapRef.current!);
 
-        // Change cursor while dragging marker
         markerRef.current.on("dragstart", () => {
-          if (mapRef.current)
-            mapRef.current.getCanvas().style.cursor = "grabbing";
+          container.style.cursor = "grabbing";
         });
 
         markerRef.current.on("dragend", async () => {
-          if (mapRef.current)
-            mapRef.current.getCanvas().style.cursor = "crosshair";
-
-          const lngLat = markerRef.current!.getLngLat();
-          const address = await reverseGeocode(lngLat.lng, lngLat.lat);
-          onLocationSelect(lngLat.lat, lngLat.lng, address);
+          container.style.cursor = "crosshair";
+          const pos = markerRef.current!.getLatLng();
+          const address = await reverseGeocode(pos.lat, pos.lng);
+          onLocationSelect(pos.lat, pos.lng, address);
         });
       }
 
-      // Reverse geocode for address:
-      const resp = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxgl.accessToken}`
-      );
-      const data = await resp.json();
-      const address =
-        data.features && data.features[0]
-          ? data.features[0].place_name
-          : `Lat: ${lat}, Lng: ${lng}`;
-
+      const address = await reverseGeocode(lat, lng);
       onLocationSelect(lat, lng, address);
     });
 
-    // Cleanup on unmount
     return () => {
       mapRef.current?.remove();
       mapRef.current = null;
@@ -80,15 +89,16 @@ const MapComponent: React.FC<MapComponentProps> = ({ onLocationSelect }) => {
     };
   }, [onLocationSelect]);
 
-  async function reverseGeocode(lng: number, lat: number) {
+  async function reverseGeocode(lat: number, lng: number): Promise<string> {
     try {
-      const res = await fetch(
-        `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${mapboxgl.accessToken}`
-      );
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`;
+      const res = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+        },
+      });
       const data = await res.json();
-      return data.features && data.features[0]
-        ? data.features[0].place_name
-        : `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      return data.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
     } catch {
       return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
     }

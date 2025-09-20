@@ -56,61 +56,144 @@ const ReportIssue = () => {
     if (file) setSelectedFile(file);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // const handleSubmit = async (e: React.FormEvent) => {
+  //   e.preventDefault();
 
-    if (
-      !formData.title ||
-      !formData.issueDescription ||
-      !formData.location.address
-    ) {
-      toast.error("Please fill all required fields");
+  //   if (
+  //     !formData.title ||
+  //     !formData.issueDescription ||
+  //     !formData.location.address
+  //   ) {
+  //     toast.error("Please fill all required fields");
+  //     return;
+  //   }
+
+  //   setLoading(true);
+  //   try {
+  //     const token = localStorage.getItem("auth_token");
+  //     if (!token) {
+  //       toast.error("You must be logged in");
+  //       return;
+  //     }
+
+  //     const data = new FormData();
+  //     data.append("title", formData.title);
+  //     data.append("description", formData.issueDescription);
+  //     data.append("issueType", formData.issueType);
+  //     data.append("location", JSON.stringify(formData.location)); // ✅ Location as JSON
+
+  //     if (selectedFile) {
+  //       data.append("files", selectedFile);
+  //     }
+
+  //     const response = await fetch(
+  //       `${VITE_BACKEND_URL}/api/v1/citizen/create-issue`,
+  //       {
+  //         method: "POST",
+  //         headers: {
+  //           Authorization: `Bearer ${token}`,
+  //         },
+  //         body: data,
+  //       }
+  //     );
+
+  //     const result = await response.json();
+  //     if (response.ok) {
+  //       toast.success("Issue reported successfully!");
+  //       navigate("/citizen");
+  //     } else {
+  //       toast.error(result.message || "Failed to report issue");
+  //     }
+  //   } catch (error) {
+  //     console.error("Error reporting issue:", error);
+  //     toast.error("Something went wrong");
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+  const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (
+    !formData.title ||
+    !formData.issueDescription ||
+    !formData.location.address
+  ) {
+    toast.error("Please fill all required fields");
+    return;
+  }
+
+  setLoading(true);
+  try {
+    const token = localStorage.getItem("auth_token");
+    if (!token) {
+      toast.error("You must be logged in");
       return;
     }
 
-    setLoading(true);
-    try {
-      const token = localStorage.getItem("auth_token");
-      if (!token) {
-        toast.error("You must be logged in");
-        return;
-      }
+    const data = new FormData();
+    data.append("title", formData.title);
+    data.append("description", formData.issueDescription);
+    data.append("issueType", formData.issueType);
 
-      const data = new FormData();
-      data.append("title", formData.title);
-      data.append("description", formData.issueDescription);
-      data.append("issueType", formData.issueType);
-      data.append("location", JSON.stringify(formData.location)); // ✅ Location as JSON
+    // ✅ send location as JSON string (backend will JSON.parse it)
+    data.append(
+      "location",
+      JSON.stringify({
+        latitude: formData.location.latitude,
+        longitude: formData.location.longitude,
+        address: formData.location.address,
+      })
+    );
 
-      if (selectedFile) {
-        data.append("files", selectedFile);
-      }
-
-      const response = await fetch(
-        `${VITE_BACKEND_URL}/api/v1/citizen/create-issue`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: data,
-        }
-      );
-
-      const result = await response.json();
-      if (response.ok) {
-        toast.success("Issue reported successfully!");
-        navigate("/citizen");
-      } else {
-        toast.error(result.message || "Failed to report issue");
-      }
-    } catch (error) {
-      console.error("Error reporting issue:", error);
-      toast.error("Something went wrong");
-    } finally {
-      setLoading(false);
+    if (selectedFile) {
+      data.append("files", selectedFile); // backend expects "files"
     }
-  };
+
+    console.log("Submitting issue with data:", {
+      title: formData.title,
+      description: formData.issueDescription,
+      issueType: formData.issueType,
+      location: {
+        latitude: formData.location.latitude,
+        longitude: formData.location.longitude,
+        address: formData.location.address,
+      },
+      files: selectedFile,
+    });
+
+    const response = await fetch(
+      `${VITE_BACKEND_URL}/api/v1/citizen/create-issue`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: data,
+      }
+    );
+
+    console.log("Response status:", response.status);
+    console.log("Response headers:", response.headers);
+    
+    const result = await response.json();
+    console.log("Response body:", result);
+    
+    if (response.ok) {
+      toast.success("Issue reported successfully!");
+      navigate("/citizen");
+    } else {
+      console.error("Error response:", result);
+      toast.error(result.message || "Failed to report issue");
+    }
+  } catch (error) {
+    console.error("Error reporting issue:", error);
+    toast.error("Something went wrong");
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const issueTypes = [
     { value: "Road Infrastructure", label: "Road Infrastructure" },
